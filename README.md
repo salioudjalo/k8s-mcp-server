@@ -6,6 +6,12 @@ Built with the official [`mcp`](https://pypi.org/project/mcp/) Python SDK (Anthr
 
 ---
 
+## 🎬 Demo (End Result)
+
+![Claude querying cluster](./images/chat-retrieve-recent-events.png)
+
+---
+
 ## ✨ What you can ask Claude
 
 Once connected, just talk to Claude naturally:
@@ -139,7 +145,9 @@ Before wiring to Claude Desktop, verify every tool works in the browser UI:
 mcp dev k8s_mcp_server.py
 ```
 
-This opens the **MCP Inspector** at **http://localhost:5173**.
+This opens the **MCP Inspector** at **http://localhost:6274**.
+
+![Available tools](./images/tools-mcp-inspector.png)
 
 In the Inspector:
 1. Click **Connect**
@@ -148,6 +156,8 @@ In the Inspector:
 4. Try `get_cluster_events` with `namespace = default`
 
 If you get JSON back, the server is working correctly. Press `Ctrl+C` to stop.
+
+![MCP success](./images/success-mcp-inspector.png)
 
 ---
 
@@ -186,21 +196,8 @@ If the file does not exist yet, create it. Add the following, replacing the plac
 {
   "mcpServers": {
     "kubernetes": {
-      "command": "/Users/alice/k8s-mcp/.venv/bin/python",
-      "args": ["/Users/alice/k8s-mcp/k8s_mcp_server.py"]
-    }
-  }
-}
-```
-
-**Windows example:**
-
-```json
-{
-  "mcpServers": {
-    "kubernetes": {
-      "command": "C:\\Users\\alice\\k8s-mcp\\.venv\\Scripts\\python.exe",
-      "args": ["C:\\Users\\alice\\k8s-mcp\\k8s_mcp_server.py"]
+      "command": "/Users/salioudjalo/k8s-mcp/.venv/bin/python",
+      "args": ["/Users/salioudjalo/k8s-mcp/k8s_mcp_server.py"]
     }
   }
 }
@@ -210,24 +207,10 @@ If the file does not exist yet, create it. Add the following, replacing the plac
 
 ### Step 8 — Restart Claude Desktop
 
-Fully quit Claude Desktop (do not just close the window — use **Quit** from the menu or system tray), then reopen it.
+Fully quit Claude Desktop (do not just close the window — use **Quit** from the menu or system tray), then **reopen it**.
 
 Confirm it is working:
-- Look for the 🔨 hammer icon in the chat input bar
-- Click it — you should see `kubernetes` listed with 4 tools
-
----
-
-### Step 9 — Commit the README and push
-
-```bash
-cd k8s-mcp
-git add README.md
-git commit -m "docs: add README with setup instructions"
-git push
-```
-
----
+![Claude connector](./images/connectors-kubernetes-claude-desktop.png)
 
 ## 📁 Project structure
 
@@ -237,8 +220,6 @@ k8s-mcp/
 ├── README.md           # This file
 └── .venv/              # Virtual environment (not committed)
 ```
-
----
 
 ## 🏗 How it works
 
@@ -261,8 +242,6 @@ k8s_mcp_server.py  ──  mcp.server.fastmcp (FastMCP)
 3. When you ask about your cluster, Claude picks the right tool(s), calls them with arguments, and summarises the results.
 4. The server uses your local `~/.kube/config` — same credentials as `kubectl`.
 
----
-
 ## 🔒 Permissions (remote clusters)
 
 For minikube, no extra setup is needed. For remote clusters, your kubeconfig user needs at minimum:
@@ -276,8 +255,6 @@ rules:
     resources: ["deployments"]
     verbs: ["get", "list", "watch"]
 ```
-
----
 
 ## 🐛 Troubleshooting
 
@@ -295,8 +272,6 @@ rules:
 **`ModuleNotFoundError: No module named 'mcp'`**
 - The `command` path is not pointing to the venv Python — re-run `which python` with the venv active
 
----
+## 📄 Author
 
-## 📄 License
-
-MIT — do whatever you want with it.
+Saliou Djalo
