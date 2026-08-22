@@ -6,9 +6,14 @@ Built with the official [`mcp`](https://pypi.org/project/mcp/) Python SDK (Anthr
 
 ---
 
-## 🎬 Demo (End Result)
+## 🎬 Real Session
+
+Here's an actual debugging session against a running cluster:
 
 ![Claude querying cluster](./images/claude-chat-oom-kill.png)
+
+No manual `kubectl logs --previous`, no manually cross-referencing events —
+Claude chained multiple tool calls and diagnosed a real OOM in one turn.
 
 ---
 
