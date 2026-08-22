@@ -8,7 +8,7 @@ Built with the official [`mcp`](https://pypi.org/project/mcp/) Python SDK (Anthr
 
 ## 🎬 Demo (End Result)
 
-![Claude querying cluster](./images/chat-retrieve-recent-events.png)
+![Claude querying cluster](./images/claude-chat-oom-kill.png)
 
 ---
 
@@ -116,7 +116,7 @@ pip install "mcp[cli]" kubernetes
 Verify the install:
 
 ```bash
-python -c "import mcp, kubernetes; print('✅ dependencies OK')"
+python -c "import mcp, kubernetes; print('dependencies OK')"
 ```
 
 ---
@@ -145,9 +145,9 @@ Before wiring to Claude Desktop, verify every tool works in the browser UI:
 mcp dev k8s_mcp_server.py
 ```
 
-This opens the **MCP Inspector** at **http://localhost:6274**.
+This opens the **MCP Inspector** at **http://localhost:6274**
 
-![Available tools](./images/tools-mcp-inspector.png)
+![Available tools](./images/new-mcp-inspector-view.png)
 
 In the Inspector:
 1. Click **Connect**
@@ -157,7 +157,7 @@ In the Inspector:
 
 If you get JSON back, the server is working correctly. Press `Ctrl+C` to stop.
 
-![MCP success](./images/success-mcp-inspector.png)
+![MCP success](./images/new-mcp-inspector-tool.png)
 
 ---
 
