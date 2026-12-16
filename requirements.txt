@@ -1,0 +1,3 @@
+# mcp 2.x renamed FastMCP and removed mcp.server.fastmcp: stay on 1.x until the code is ported.
+mcp[cli]>=1.9,<2
+kubernetes>=29

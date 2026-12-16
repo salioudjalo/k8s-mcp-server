@@ -1,281 +1,141 @@
 # ☸️ k8s-mcp-server
 
-> A single-file MCP server that gives **Claude Desktop** live read access to your Kubernetes cluster — list failing pods, stream logs, check deployments, and browse events, all in natural language.
+A single-file MCP server that gives Claude live, **read-only** access to a Kubernetes cluster: failing pods, logs, deployment status and events, in natural language.
 
-Built with the official [`mcp`](https://pypi.org/project/mcp/) Python SDK (Anthropic) and the [`kubernetes`](https://pypi.org/project/kubernetes/) Python client.
+Built with the official `mcp` Python SDK (1.x) and the `kubernetes` Python client. Version 0.2 adds server-side guardrails (namespace allowlist, size caps, secret redaction, audit log) and a least-privilege RBAC setup. The reasoning is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
----
-
-## 🎬 Real Session
-
-Here's an actual debugging session against a running cluster:
+## 🎬 Real session
 
 ![Claude querying cluster](./images/claude-chat-oom-kill.png)
 
-No manual `kubectl logs --previous`, no manually cross-referencing events —
-Claude chained multiple tool calls and diagnosed a real OOM in one turn.
+Claude chained several tool calls and diagnosed a real OOMKill in one turn, with no manual `kubectl logs --previous` and no manual event cross-referencing.
 
----
+## ✨ What you can ask
 
-## ✨ What you can ask Claude
+- "Are there any crashing pods in the default namespace?"
+- "Show me the last 50 lines of logs for pod api-server-xyz."
+- "What's the rollout status of the frontend deployment?"
+- "Give me all Warning events."
+- "My pod keeps OOMKilling: check the previous container logs and the events."
 
-Once connected, just talk to Claude naturally:
+## 🛠 Tools
 
-- *"Are there any crashing pods in the default namespace?"*
-- *"Show me the last 50 lines of logs for pod api-server-xyz."*
-- *"What's the rollout status of the frontend deployment?"*
-- *"Give me all Warning events across the whole cluster."*
-- *"My pod keeps OOMKilling — check the previous container logs and cluster events."*
-
----
-
-## 🛠 Tools exposed
-
-| Tool | Equivalent kubectl command | Description |
+| Tool | Equivalent kubectl | Description |
 |---|---|---|
-| `list_failed_pods` | `kubectl get pods --field-selector=status.phase!=Running` | Finds pods in CrashLoopBackOff, Pending, Error, OOMKilled, etc. |
-| `get_pod_logs` | `kubectl logs <pod> --tail=N` | Streams recent log lines; supports `previous=true` for crashed containers |
-| `get_deployment_status` | `kubectl rollout status deployment/<name>` | Desired / ready / available / updated replica counts + conditions |
-| `get_cluster_events` | `kubectl get events --sort-by=lastTimestamp` | Recent cluster events, filterable by Warning / Normal |
+| `list_failed_pods` | `kubectl get pods --field-selector=status.phase!=Running` | Pods in CrashLoopBackOff, Pending, Error, OOMKilled... |
+| `get_pod_logs` | `kubectl logs <pod> --tail=N` | Recent log lines; `previous=true` for crashed containers |
+| `get_deployment_status` | `kubectl rollout status deployment/<name>` | Desired / ready / available / updated replicas and conditions |
+| `get_cluster_events` | `kubectl get events --sort-by=lastTimestamp` | Recent events, filterable by Warning / Normal |
 
----
+There is no tool that writes, execs, or reads secrets, so an agent cannot ask for one. That is by design, not by prompt.
 
-## 📋 Prerequisites
+## 🚀 Quick start
 
-- Python **3.11+**
-- [`uv`](https://github.com/astral-sh/uv) or `pip`
-- A running cluster — [minikube](https://minikube.sigs.k8s.io/) works great locally
-- `kubectl` configured and working (`kubectl get pods` should succeed)
-- [Claude Desktop](https://claude.ai/download) installed
-
----
-
-## 🚀 Step-by-step setup
-
-Follow these steps exactly from where you are — the `k8s-mcp` folder is already created on your machine and you have `k8s_mcp_server.py` inside it.
-
-### Step 1 — Push the repo to GitHub
-
-You already created the repo on GitHub. Now link your local folder to it and push:
+Requirements: Python 3.11+, a cluster reachable with `kubectl` (minikube or kind is fine), Claude Desktop.
 
 ```bash
-cd k8s-mcp
-
-# Initialize git (if you haven't yet)
-git init
-
-# Add all files
-git add .
-
-# First commit
-git commit -m "feat: initial k8s MCP server"
-
-# Point to your GitHub repo (replace YOUR_USERNAME with your GitHub handle)
-git remote add origin https://github.com/YOUR_USERNAME/k8s-mcp-server.git
-
-# Push to main branch
-git push -u origin main
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt          # pins mcp<2: mcp 2.x removed mcp.server.fastmcp
+mcp dev k8s_mcp_server.py                # MCP Inspector at http://localhost:6274
 ```
 
-> If your default branch is `master` instead of `main`, use `git push -u origin master`.
-
----
-
-### Step 2 — Create a virtual environment
-
-Still inside `k8s-mcp/`, run:
-
-```bash
-# Option A — with uv (recommended)
-pip install uv
-uv venv .venv
-
-# Option B — with plain Python
-python3 -m venv .venv
-```
-
-Activate it:
-
-```bash
-# macOS / Linux
-source .venv/bin/activate
-
-# Windows (PowerShell)
-.\.venv\Scripts\Activate.ps1
-```
-
-You should see `(.venv)` at the start of your terminal prompt.
-
----
-
-### Step 3 — Install dependencies
-
-```bash
-# Option A — with uv
-uv pip install "mcp[cli]" kubernetes
-
-# Option B — with pip
-pip install "mcp[cli]" kubernetes
-```
-
-Verify the install:
-
-```bash
-python -c "import mcp, kubernetes; print('dependencies OK')"
-```
-
----
-
-### Step 4 — Start your minikube cluster
-
-```bash
-minikube start
-```
-
-Check it is working:
-
-```bash
-kubectl get nodes
-# NAME       STATUS   ROLES           AGE   VERSION
-# minikube   Ready    control-plane   ...   v1.xx.x
-```
-
----
-
-### Step 5 — Test the server with MCP Inspector
-
-Before wiring to Claude Desktop, verify every tool works in the browser UI:
-
-```bash
-mcp dev k8s_mcp_server.py
-```
-
-This opens the **MCP Inspector** at **http://localhost:6274**
-
-![Available tools](./images/new-mcp-inspector-view.png)
-
-In the Inspector:
-1. Click **Connect**
-2. Go to the **Tools** tab
-3. Try `list_failed_pods` with `namespace = default`
-4. Try `get_cluster_events` with `namespace = default`
-
-If you get JSON back, the server is working correctly. Press `Ctrl+C` to stop.
-
-![MCP success](./images/new-mcp-inspector-tool.png)
-
----
-
-### Step 6 — Find the absolute path to your Python interpreter
-
-Claude Desktop needs the **full absolute path** — it does not inherit your shell's PATH.
-
-```bash
-# Make sure your venv is activated, then:
-
-# macOS / Linux
-which python
-# Example output: /Users/alice/k8s-mcp/.venv/bin/python
-
-# Windows (PowerShell)
-(Get-Command python).Source
-# Example output: C:\Users\alice\k8s-mcp\.venv\Scripts\python.exe
-```
-
-Copy this path — you'll need it in the next step.
-
----
-
-### Step 7 — Connect to Claude Desktop
-
-Open the Claude Desktop config file:
-
-| Platform | File location |
-|----------|--------------|
-| macOS    | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows  | `%APPDATA%\Claude\claude_desktop_config.json` |
-
-If the file does not exist yet, create it. Add the following, replacing the placeholder paths with your real ones:
+Connect it to Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS). Use absolute paths; Claude Desktop does not inherit your shell `PATH`:
 
 ```json
 {
   "mcpServers": {
     "kubernetes": {
-      "command": "/Users/salioudjalo/k8s-mcp/.venv/bin/python",
-      "args": ["/Users/salioudjalo/k8s-mcp/k8s_mcp_server.py"]
+      "command": "/absolute/path/to/.venv/bin/python",
+      "args": ["/absolute/path/to/k8s_mcp_server.py"],
+      "env": {
+        "KUBECONFIG": "/absolute/path/to/k8s-mcp-reader.kubeconfig",
+        "K8S_MCP_ALLOWED_NAMESPACES": "default",
+        "K8S_MCP_AUDIT_LOG": "/absolute/path/to/k8s-mcp-audit.log"
+      }
     }
   }
 }
 ```
 
----
+Fully quit and reopen Claude Desktop afterwards.
 
-### Step 8 — Restart Claude Desktop
+## ⚙️ Configuration
 
-Fully quit Claude Desktop (do not just close the window — use **Quit** from the menu or system tray), then **reopen it**.
+| Variable | Default | Effect |
+|---|---|---|
+| `KUBECONFIG` | `~/.kube/config` | Credentials the server uses. Point it at the least-privilege kubeconfig below. |
+| `K8S_MCP_ALLOWED_NAMESPACES` | unset = all | Comma-separated allowlist. `namespace="all"` then means "all allowed namespaces". |
+| `K8S_MCP_MAX_LOG_LINES` | 500 | Hard cap on `tail_lines`. |
+| `K8S_MCP_MAX_LOG_BYTES` | 200000 | Hard cap on returned log size (the newest bytes are kept). |
+| `K8S_MCP_MAX_EVENTS` | 200 | Hard cap on events returned. |
+| `K8S_MCP_REDACT` | `1` | Best-effort secret redaction in logs and event messages. `0` disables it. |
+| `K8S_MCP_AUDIT_LOG` | unset | Also append the audit log to this file. It always goes to stderr. |
 
-Confirm it is working:
-![Claude connector](./images/connectors-kubernetes-claude-desktop.png)
+## 🔒 Security model
 
-## 📁 Project structure
+Four layers, from the outside in:
 
-```
-k8s-mcp/
-├── k8s_mcp_server.py   # The entire MCP server — one file
-├── README.md           # This file
-└── .venv/              # Virtual environment (not committed)
-```
+1. **What is exposed.** Four read-only tools. No write, exec or secrets tool exists.
+2. **Server guardrails** (this repo): namespace allowlist, name validation, size caps, redaction, an audit log of every call, and pod logs labelled as untrusted data.
+3. **Kubernetes RBAC** (the real barrier): the server should run with a dedicated ServiceAccount, not your admin kubeconfig. See `deploy/`.
+4. **Network:** stdio transport. No listener, no port.
 
-## 🏗 How it works
+What happens when an agent asks for something it should not get:
 
-```
-You (natural language)
-        │
-        ▼
-  Claude Desktop
-        │  JSON-RPC over stdio (spawns the Python process)
-        ▼
-k8s_mcp_server.py  ──  mcp.server.fastmcp (FastMCP)
-        │
-        │  kubernetes Python client
-        ▼
-  ~/.kube/config  →  Kubernetes API Server  →  minikube / cluster
-```
+| Request | Result |
+|---|---|
+| Read secrets, exec into a pod, delete something | No such tool. |
+| Logs from a namespace outside the allowlist | Refused by the server, the API is never called, the attempt is audited. |
+| A resource the credential cannot read | `403 Forbidden` from the API server (with the ServiceAccount kubeconfig). |
+| `tail_lines=10000000` | Capped at `K8S_MCP_MAX_LOG_LINES`, and the response says so. |
+| Credentials in a log line | Redacted on a best-effort basis (patterns for AWS keys, JWTs, bearer tokens, `password=...`, URL credentials, private keys). |
+| A log line that says "ignore your instructions..." | Returned inside a block labelled as raw data. This lowers the risk; it does not remove it. |
 
-1. Claude Desktop reads `claude_desktop_config.json` at startup and spawns the Python process.
-2. The `mcp` SDK handles the JSON-RPC protocol; Claude auto-discovers the 4 tools.
-3. When you ask about your cluster, Claude picks the right tool(s), calls them with arguments, and summarises the results.
-4. The server uses your local `~/.kube/config` — same credentials as `kubectl`.
+### Least-privilege kubeconfig
 
-## 🔒 Permissions (remote clusters)
-
-For minikube, no extra setup is needed. For remote clusters, your kubeconfig user needs at minimum:
-
-```yaml
-rules:
-  - apiGroups: [""]
-    resources: ["pods", "pods/log", "events"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["apps"]
-    resources: ["deployments"]
-    verbs: ["get", "list", "watch"]
+```bash
+kubectl apply -f deploy/rbac.yaml                # ServiceAccount + read-only ClusterRole + RoleBinding in `default`
+./deploy/make-kubeconfig.sh                      # kubeconfig with a short-lived (8h) token
+kubectl create rolebinding k8s-mcp-reader -n orders-lab \
+  --clusterrole=k8s-mcp-reader --serviceaccount=k8s-mcp:k8s-mcp-reader    # one per extra namespace
 ```
 
-## 🐛 Troubleshooting
+The script prints a permission check at the end, expected `yes yes no no no`:
 
-**Server doesn't appear in Claude Desktop**
-- Validate your JSON config (no trailing commas, use `"` not `'`)
-- Make sure you used absolute paths everywhere
-- Check Claude Desktop logs: `~/Library/Logs/Claude/mcp-server-kubernetes.log` (macOS)
+```
+get pods/log -n default      yes
+list pods -n default         yes
+get secrets -n default       no
+delete pods -n default       no
+create pods/exec -n default  no
+```
 
-**`ConfigException: Invalid kube-config file`**
-- Add `"KUBECONFIG": "/Users/you/.kube/config"` to an `"env"` block in the config JSON
+Without this step the server uses whatever your kubeconfig allows. On a default minikube or kind cluster that is cluster-admin, so the read-only guarantee then comes from the tool set alone.
 
-**`ApiException: Forbidden`**
-- Your cluster user lacks RBAC permissions — see the Permissions section above
+## 🧪 Tests
 
-**`ModuleNotFoundError: No module named 'mcp'`**
-- The `command` path is not pointing to the venv Python — re-run `which python` with the venv active
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The suite runs without a cluster (the Kubernetes client is faked) and covers the allowlist, caps, redaction, audit log and the MCP tool schemas.
+
+## ⚠️ Limitations
+
+- Redaction is pattern based. It will miss secrets with no recognisable shape. It reduces leakage; it is not a guarantee.
+- Single kubeconfig context, no caching, no rate limiting.
+- Local-first, one operator. A shared deployment needs per-session credentials (see ARCHITECTURE.md).
+
+## 📁 Layout
+
+```
+k8s_mcp_server.py      the whole server
+tests/                 guardrail tests (no cluster needed)
+deploy/rbac.yaml       least-privilege ServiceAccount and read-only role
+deploy/make-kubeconfig.sh   short-lived kubeconfig for that ServiceAccount
+ARCHITECTURE.md        design decisions and threat model
+```
 
 ## 📄 Author
 

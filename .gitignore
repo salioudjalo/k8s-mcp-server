@@ -18,3 +18,6 @@ __pycache__/
 
 # Logs
 *.log
+
+*.kubeconfig
+k8s-mcp-audit.log

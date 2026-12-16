@@ -1,0 +1,48 @@
+# Least-privilege identity for k8s-mcp-server.
+#
+# - ServiceAccount: the identity the agent's kubeconfig uses (NOT your admin user).
+# - ClusterRole:    a reusable set of READ-ONLY rules. A ClusterRole by itself grants nothing.
+# - RoleBinding:    grants those rules in ONE namespace. Add one per namespace you allow, and
+#                   keep K8S_MCP_ALLOWED_NAMESPACES in sync with the bindings.
+#
+# What is deliberately missing: secrets, configmaps, pods/exec, nodes, and every
+# write verb (create, update, patch, delete). The API server answers 403 to all of them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8s-mcp
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-mcp-reader
+  namespace: k8s-mcp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-mcp-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k8s-mcp-reader
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-mcp-reader
+subjects:
+  - kind: ServiceAccount
+    name: k8s-mcp-reader
+    namespace: k8s-mcp
+# To allow another namespace, for example orders-lab:
+#   kubectl create rolebinding k8s-mcp-reader -n orders-lab \
+#     --clusterrole=k8s-mcp-reader --serviceaccount=k8s-mcp:k8s-mcp-reader
